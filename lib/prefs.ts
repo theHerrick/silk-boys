@@ -26,7 +26,7 @@ export const DEFAULT_PREFS: Prefs = {
   mainItem: { id: 4306, name: "Silk Cloth" },
   recipeSpell: null,
   quantity: 200,
-  duration: 24,
+  duration: 8,
   relists: 0,
 };
 
