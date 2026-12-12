@@ -561,6 +561,12 @@ select {
   color: var(--silk);
 }
 
+.tag-saved {
+  background: color-mix(in srgb, var(--silk) 22%, transparent);
+  color: var(--silk);
+  outline: 1px solid color-mix(in srgb, var(--silk) 55%, transparent);
+}
+
 .price-facts {
   display: flex;
   flex-wrap: wrap;
