@@ -6,6 +6,7 @@ import { calculate, type Duration } from "@/lib/calc";
 import { fetcher } from "@/lib/fetcher";
 import { formatMoney } from "@/lib/money";
 import { usePrefs, type Metric, type Prefs } from "@/lib/prefs";
+import { useSavedPrices } from "@/lib/saved-prices";
 import type { HouseSet, ItemQuote, Recipe } from "@/lib/umbral";
 import { Coins } from "./Coins";
 import { ItemSearch } from "./ItemSearch";
@@ -124,6 +125,7 @@ function MarketPicker({ prefs, update, sets }: { prefs: Prefs; update: (p: Parti
 export function Calculator() {
   const [prefs, update] = usePrefs();
   const [overrides, setOverrides] = useState<Record<number, number>>({});
+  const savedPrices = useSavedPrices();
   const now = useNow();
 
   // --- market ---
@@ -147,8 +149,12 @@ export function Calculator() {
     { refreshInterval: 15 * 60_000, keepPreviousData: true },
   );
   const quoteFor = (id: number) => quotesRes.data?.quotes.find((q) => q.id === id);
+  const savedFor = (id: number) => savedPrices.saved[id];
   const priceFor = (id: number, metric: Metric = prefs.metric) =>
-    overrides[id] ?? quoteFor(id)?.current?.[metric] ?? null;
+    overrides[id] ??
+    (savedFor(id)?.active ? savedFor(id).copper : undefined) ??
+    quoteFor(id)?.current?.[metric] ??
+    null;
   const setOverride = (id: number, copper: number) => setOverrides((o) => ({ ...o, [id]: copper }));
   const clearOverride = (id: number) =>
     setOverrides((o) => {
@@ -156,8 +162,32 @@ export function Calculator() {
       delete next[id];
       return next;
     });
+  /** Everything a PriceField needs to show and change one item's price. */
+  const priceProps = (id: number) => ({
+    itemId: id,
+    quote: quoteFor(id),
+    metric: prefs.metric,
+    value: priceFor(id),
+    overridden: overrides[id] != null,
+    saved: savedFor(id),
+    onChange: (c: number) => setOverride(id, c),
+    onReset: () => {
+      clearOverride(id);
+      savedPrices.setActive(id, false);
+    },
+    onSave: () => {
+      const price = priceFor(id);
+      if (price == null) return;
+      savedPrices.save(id, price);
+      clearOverride(id);
+    },
+    onUseSaved: () => {
+      savedPrices.setActive(id, true);
+      clearOverride(id);
+    },
+    onForget: () => savedPrices.forget(id),
+  });
 
-  const mainQuote = quoteFor(prefs.mainItem.id);
   const productQuote = recipe ? quoteFor(recipe.product) : undefined;
   const mainPrice = priceFor(prefs.mainItem.id);
   const productPrice = recipe ? priceFor(recipe.product) : null;
@@ -242,17 +272,7 @@ export function Calculator() {
                 onChange={(quantity) => update({ quantity })}
               />
             </div>
-            <PriceField
-              itemId={prefs.mainItem.id}
-              fallbackName={prefs.mainItem.name}
-              quote={mainQuote}
-              metric={prefs.metric}
-              value={mainPrice}
-              overridden={overrides[prefs.mainItem.id] != null}
-              onChange={(c) => setOverride(prefs.mainItem.id, c)}
-              onReset={() => clearOverride(prefs.mainItem.id)}
-              perLabel="per unit"
-            />
+            <PriceField {...priceProps(prefs.mainItem.id)} fallbackName={prefs.mainItem.name} perLabel="per unit" />
           </section>
 
           <section className="step" aria-labelledby="craft-h">
@@ -287,18 +307,7 @@ export function Calculator() {
                   </p>
                 ) : null}
                 {otherReagents.map(([id, n]) => (
-                  <PriceField
-                    key={id}
-                    itemId={id}
-                    fallbackName="Other reagent"
-                    quote={quoteFor(id)}
-                    metric={prefs.metric}
-                    value={priceFor(id)}
-                    overridden={overrides[id] != null}
-                    onChange={(c) => setOverride(id, c)}
-                    onReset={() => clearOverride(id)}
-                    perLabel={`${n} per craft`}
-                  />
+                  <PriceField key={id} {...priceProps(id)} fallbackName="Other reagent" perLabel={`${n} per craft`} />
                 ))}
               </>
             )}
@@ -307,17 +316,7 @@ export function Calculator() {
           {recipe ? (
             <section className="step" aria-labelledby="sell-h">
               <h2 id="sell-h">Sell</h2>
-              <PriceField
-                itemId={recipe.product}
-                fallbackName={recipe.name}
-                quote={productQuote}
-                metric={prefs.metric}
-                value={productPrice}
-                overridden={overrides[recipe.product] != null}
-                onChange={(c) => setOverride(recipe.product, c)}
-                onReset={() => clearOverride(recipe.product)}
-                perLabel="per unit"
-              />
+              <PriceField {...priceProps(recipe.product)} fallbackName={recipe.name} perLabel="per unit" />
               <div className="grid-2">
                 <div className="field">
                   <span className="label" id="dur-l">
