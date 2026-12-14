@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { usePrefs, type Metric, type Prefs } from "@/lib/prefs";
 import { useSavedPrices } from "@/lib/saved-prices";
 import type { HouseSet, ItemQuote, Recipe } from "@/lib/umbral";
+import { AddonBanner } from "./AddonBanner";
 import { Coins } from "./Coins";
 import { ItemSearch } from "./ItemSearch";
 import { METRIC_LABEL, PriceField } from "./PriceField";
@@ -216,6 +217,7 @@ export function Calculator() {
 
   return (
     <div className="app">
+      <AddonBanner />
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
@@ -499,7 +501,6 @@ export function Calculator() {
           </footer>
         </aside>
       </main>
-
       {result ? (
         <a className={`profit-bar ${result.profit >= 0 ? "gain" : "loss"}`} href="#ledger">
           <span>Profit</span>
